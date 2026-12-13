@@ -1,23 +1,42 @@
 import { Heart, ShieldCheck, Truck, ShoppingCart, MessageSquareText } from 'lucide-react'
 
-import { useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
 
+import api, { errorMessage, fileUrl, getToken } from '../api/client'
 import Card from '../components/Card'
-
-import useProducts from '../hooks/useProducts'
+import { formatRupiah } from '../utils/filterProducts'
 
 const shipping = { cost: 'Rp 12.000 - Rp 15.000', courier: 'Sukabirus' }
 
-const seller = {
-  name: 'SuperStar',
-  lastActive: 'Aktif 2 hari lalu',
-}
-
 const ProductDetailPage = () => {
   const { id } = useParams()
-  const { products, loading, error } = useProducts()
+  const navigate = useNavigate()
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
-  if (loading) {
+  useEffect(() => {
+    api
+      .get(`/products/${id}`)
+      .then((res) => setData(res.data))
+      .catch((e) => setError(errorMessage(e)))
+  }, [id])
+
+  async function addToCart(thenOpenCart) {
+    if (!getToken()) return navigate('/login')
+    try {
+      await api.post('/cart', { productId: Number(id) })
+      if (thenOpenCart) navigate('/cart')
+      else setNotice('Produk masuk ke keranjang')
+    } catch (e) {
+      setNotice(errorMessage(e))
+    }
+  }
+
+  if (error) return <p className="px-4 py-10 md:px-10">{error}</p>
+
+  if (!data) {
     return (
       <div className="flex w-full justify-center py-20">
         <div className="size-8 animate-spin rounded-full border-4 border-gray-200 border-t-brand" />
@@ -25,23 +44,17 @@ const ProductDetailPage = () => {
     )
   }
 
-  if (error) return <p className="px-4 py-10 md:px-10">{error}</p>
-
-  const item = products.find((p) => p.id === Number(id))
-
-  if (!item) return <p className="px-4 py-10 md:px-10">Produk tidak ditemukan</p>
-
-  const relatedList = products
-    .filter((p) => p.category === item.category && p.id !== item.id)
-    .slice(0, 5)
+  const item = data.product
+  const seller = item.seller
+  const lastActive = `Terakhir aktif ${new Date(seller.lastActiveAt).toLocaleDateString('id-ID')}`
 
   return (
     <>
       <div className="product-detail flex flex-col gap-6 px-4 py-6 md:flex-row md:gap-10 md:px-10 md:py-10">
         <div className="relative w-full shrink-0 md:w-80">
           <img
-            src={item.thumbnail}
-            alt={item.title}
+            src={fileUrl(item.imageUrls[0])}
+            alt={item.name}
             className="aspect-square w-full rounded-xl object-cover"
           />
           <button
@@ -55,14 +68,14 @@ const ProductDetailPage = () => {
 
         <div className="flex flex-1 flex-col gap-5">
           <div className="flex items-start justify-between gap-4">
-            <h1 className="text-xl font-semibold">{item.title}</h1>
+            <h1 className="text-xl font-semibold">{item.name}</h1>
             <button type="button" className="text-sm text-muted hover:text-brand">
               Laporkan
             </button>
           </div>
 
           <p className="bg-gray-50 px-6 py-4 text-3xl font-bold text-brand">
-            $ {item.price}
+            {formatRupiah(item.price)}
           </p>
 
           <p className="flex items-start gap-2 text-sm">
@@ -89,6 +102,7 @@ const ProductDetailPage = () => {
           <div className="mt-auto flex flex-col gap-3 sm:flex-row sm:justify-center sm:gap-8">
             <button
               type="button"
+              onClick={() => addToCart(false)}
               className="flex items-center justify-center gap-2 rounded-md border border-brand bg-brand-soft px-6 py-3 text-sm text-brand hover:bg-brand hover:text-white duration-200 hover:cursor-pointer"
             >
               <ShoppingCart className="size-4" />
@@ -96,11 +110,13 @@ const ProductDetailPage = () => {
             </button>
             <button
               type="button"
+              onClick={() => addToCart(true)}
               className="rounded-md bg-brand px-10 py-3 text-sm font-semibold text-white hover:bg-brand-dark duration-200 hover:cursor-pointer"
             >
               Beli Sekarang
             </button>
           </div>
+          {notice && <p role="status" className="text-center text-sm text-brand">{notice}</p>}
         </div>
       </div>
 
@@ -108,11 +124,11 @@ const ProductDetailPage = () => {
 
       <div className="seller flex flex-wrap items-center gap-4 px-4 py-5 md:px-10">
         <div className="flex size-14 items-center justify-center rounded-full bg-gray-900 text-xl font-bold text-white">
-          {seller.name[0]}
+          {seller.username[0].toUpperCase()}
         </div>
         <div className="mr-4">
-          <p className="font-semibold">{seller.name}</p>
-          <p className="text-sm text-muted">{seller.lastActive}</p>
+          <p className="font-semibold">{seller.username}</p>
+          <p className="text-sm text-muted">{lastActive}</p>
         </div>
         <button
           type="button"
@@ -141,15 +157,8 @@ const ProductDetailPage = () => {
       <div className="related flex flex-col gap-6 px-4 py-6 md:px-10">
         <h3 className="font-semibold">Anda mungkin menyukai</h3>
         <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 md:flex md:flex-wrap md:gap-4">
-          {relatedList.map((p) => (
-            <Card
-              key={p.id}
-              id={p.id}
-              name={p.title}
-              category={p.category}
-              price={p.price}
-              image={p.thumbnail}
-            />
+          {data.similar.map((p) => (
+            <Card key={p.id} product={p} />
           ))}
         </div>
       </div>
@@ -157,4 +166,10 @@ const ProductDetailPage = () => {
   )
 }
 
-export default ProductDetailPage
+// A new product gets a fresh page, so nothing from the previous one stays
+function ProductDetailRoute() {
+  const { id } = useParams()
+  return <ProductDetailPage key={id} />
+}
+
+export default ProductDetailRoute

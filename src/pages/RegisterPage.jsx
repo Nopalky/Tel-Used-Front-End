@@ -4,7 +4,8 @@ import RightComp from "../assets/sirip-kanan.png";
 import Field from "../components/Field";
 
 import { User2, Key, Mail } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import api, { errorMessage, setToken } from "../api/client";
 import {validateRegister} from "../utils/Validations";
 
 export default function RegisterPage() {
@@ -15,17 +16,30 @@ export default function RegisterPage() {
   });
 
   const[error, setError] = useState(null)
+  const [serverError, setServerError] = useState("");
+  const navigate = useNavigate();
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
     setError({...error, [e.target.name]: undefined})
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
       e.preventDefault();
       const found = validateRegister(form);
       setError(found);
       if(Object.keys(found).length > 0) return;
+
+      setServerError("");
+      const account = { email: form.email.trim(), password: form.password };
+      try {
+        await api.post("/auth/register", { ...account, username: form.username.trim() });
+        const res = await api.post("/auth/login", account);
+        setToken(res.data.accessToken);
+        navigate("/");
+      } catch (err) {
+        setServerError(errorMessage(err));
+      }
     }
   return (
     <>
@@ -71,6 +85,7 @@ export default function RegisterPage() {
                 error={error?.password}
                 />
             </div>
+            {serverError && <p className="mt-4 text-center text-sm text-red-500">{serverError}</p>}
             <button className="mt-15 px-3 py-4 bg-[#9C3C38] rounded-3xl text-white font-bold text-xl hover:bg-[#742c2a] duration-200 hover:cursor-pointer">Register</button>
           </form>
           <p className="mt-10 text-muted">

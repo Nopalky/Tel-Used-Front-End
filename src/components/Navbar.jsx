@@ -5,10 +5,10 @@ import {
   User,
   Menu,
   X,
-  Home
+  Home,
 } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 const navActions = [
   { id: "cart", label: "Cart", to: "/cart", icon: ShoppingCart },
@@ -24,8 +24,24 @@ const asideNavActions = [
 ];
 
 export default function Navbar() {
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
+    const [open, setOpen] = useState(false);
+    const navigate = useNavigate();
+    const close = () => setOpen(false);
+
+    const [search, setSearch] = useState("");
+
+    const handleSearchSubmit = (e) => {
+    if(e.key !== "Enter") return;
+
+    const query = search.trim();
+
+    if(!query){
+        alert("Kosong Mas")
+        return;
+    }
+
+    navigate(`/search?q=${encodeURIComponent(query)}`)
+  };
   return (
     <nav className="flex items-center justify-between gap-6 border-b border-line bg-white px-10 py-3.5 max-md:flex-wrap max-md:gap-3 max-md:px-4 max-md:py-3">
       <div
@@ -69,6 +85,9 @@ export default function Navbar() {
           name="search-bar"
           id="search-bar"
           className="flex-1 bg-transparent text-[13px] outline-none"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={handleSearchSubmit}
         />
       </div>
       <div className="hidden md:flex items-center gap-4.5">

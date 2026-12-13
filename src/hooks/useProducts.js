@@ -1,29 +1,18 @@
-import axios from "axios";
-import { useEffect } from "react";
-import { useState } from "react";
+import { useEffect, useState } from 'react'
+import api, { errorMessage } from '../api/client'
 
-export default function useProducts(){
-    const[products,setProducts] = useState([]);
-    const[loading, setLoading] = useState(true);
-    const[error, setError] = useState(null);
+export default function useProducts() {
+  const [products, setProducts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
-    useEffect(() => {
-        async function load(){
-            try{
-                setLoading(true);
-                setError(null);
+  useEffect(() => {
+    api
+      .get('/products', { params: { limit: 50 } })
+      .then((res) => setProducts(res.data.items))
+      .catch((e) => setError(errorMessage(e)))
+      .finally(() => setLoading(false))
+  }, [])
 
-                const res = await axios.get("https://dummyjson.com/products?limit=0");
-                setProducts(res.data.products);
-            }catch(e){
-                setError(e.message);
-            }finally{
-                setLoading(false);
-            }
-        }
-
-        load();
-    },[])
-
-    return {products, loading, error}
+  return { products, loading, error }
 }
