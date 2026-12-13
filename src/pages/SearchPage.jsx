@@ -1,19 +1,28 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router'
 import ProductCard from '../components/ProductCard'
 import FilterPanel from '../components/filter/FilterPanel'
 import ActiveFilters from '../components/filter/ActiveFilters'
-import { MOCK_PRODUCTS } from '../data/mockProducts'
+import api, { errorMessage } from '../api/client'
 import { EMPTY_FILTERS } from '../data/filterOptions'
-import { filterProducts, getActiveTags, removeTag } from '../utils/filterProducts'
+import { getActiveTags, removeTag } from '../utils/filterProducts'
+
+// Distances are measured from Telkom University
+const CAMPUS = { lat: -6.973, lng: 107.6303 }
 
 function SearchPage() {
-  const [query, setQuery] = useState('')
+  const [params] = useSearchParams()
+  const query = params.get('q') ?? ''
+  const category = params.get('category')
+  const [products, setProducts] = useState([])
+  const [error, setError] = useState('')
   const [sortBy, setSortBy] = useState('terkait')
   const [panelOpen, setPanelOpen] = useState(false)
 
-  const [draft, setDraft] = useState(EMPTY_FILTERS)
-  const [applied, setApplied] = useState(EMPTY_FILTERS)
+  const initial = category ? { ...EMPTY_FILTERS, categories: [category] } : EMPTY_FILTERS
+  const [draft, setDraft] = useState(initial)
+  const [applied, setApplied] = useState(initial)
 
   useEffect(() => {
     function onKey(e) {
@@ -23,7 +32,40 @@ function SearchPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const hasil = filterProducts(MOCK_PRODUCTS, query, applied, sortBy)
+  useEffect(() => {
+    let outdated = false
+    const search = {
+      q: query || undefined,
+      sort: sortBy === 'terkait' && query ? 'relevant' : 'newest',
+      tags: applied.keywords.join(',') || undefined,
+      minPrice: applied.priceMin || undefined,
+      maxPrice: applied.priceMax || undefined,
+      uploadedFrom: applied.dateMin || undefined,
+      uploadedTo: applied.dateMax || undefined,
+      ...(applied.maxDistance !== null && { ...CAMPUS, maxDistanceKm: applied.maxDistance }),
+      limit: 50,
+    }
+
+    api
+      .get('/products', { params: search })
+      .then((res) => {
+        if (outdated) return
+        setProducts(res.data.items)
+        setError('')
+      })
+      .catch((e) => !outdated && setError(errorMessage(e)))
+
+    return () => {
+      outdated = true
+    }
+  }, [query, sortBy, applied])
+
+  // The API takes one city and one category, so several are filtered here
+  const hasil = products.filter(
+    (p) =>
+      (applied.locations.length === 0 || applied.locations.includes(p.city)) &&
+      (applied.categories.length === 0 || applied.categories.includes(p.category.name)),
+  )
   const jumlahFilter = getActiveTags(applied).length
 
   function handleApply() {
@@ -98,7 +140,7 @@ function SearchPage() {
           <ActiveFilters filters={applied} onRemove={handleRemoveTag} onClearAll={handleReset} />
 
           <p className="mb-3 text-[11px] text-gray-500" aria-live="polite">
-            {hasil.length} produk ditemukan
+            {error || `${hasil.length} produk ditemukan`}
           </p>
 
           {hasil.length > 0 ? (

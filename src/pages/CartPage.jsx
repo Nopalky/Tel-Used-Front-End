@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Navigate, useNavigate } from 'react-router'
+import api, { errorMessage, fileUrl, getToken } from '../api/client'
 import CartHeader from '../components/cart/CartHeader'
 import Checkbox from '../components/cart/Checkbox'
 import VoucherList from '../components/cart/VoucherList'
@@ -10,22 +11,9 @@ import {
   TrashIcon,
   VoucherIcon,
 } from '../components/cart/icons'
-import sampleSneaker from '../assets/cart/sample-sneaker.png'
-import sampleAvatar from '../assets/cart/sample-avatar.png'
 import voucherFreeShip from '../assets/cart/voucher-freeship.png'
 
-// Data dummy (belum pakai backend)
-const firstItems = [
-  {
-    id: 1,
-    storeName: 'SuperStar',
-    name: 'Nike Dunk Low "Sanddrift"',
-    price: 200000,
-    image: sampleSneaker,
-    checked: true,
-  },
-]
-
+// Voucher masih data dummy (belum ada di backend)
 const firstVouchers = [
   {
     id: 1,
@@ -39,13 +27,27 @@ const firstVouchers = [
   },
 ]
 
+// { stores: [{ seller, items }] } from the API, as one row per product
+function toRows(cart) {
+  return cart.stores.flatMap((store) =>
+    store.items.map(({ product }) => ({
+      id: product.id,
+      storeName: store.seller.username,
+      name: product.name,
+      price: product.price,
+      image: fileUrl(product.imageUrls[0]),
+      checked: false,
+    })),
+  )
+}
+
 function formatRupiah(number) {
   return 'Rp' + number.toLocaleString('id-ID')
 }
 
 function CartPage() {
   const navigate = useNavigate()
-  const [items, setItems] = useState(firstItems)
+  const [items, setItems] = useState([])
   const [vouchers, setVouchers] = useState(firstVouchers)
   const [showVoucher, setShowVoucher] = useState(false)
 
@@ -55,6 +57,25 @@ function CartPage() {
 
   const checkedVoucher = vouchers.find((voucher) => voucher.checked)
   const voucherName = checkedVoucher ? checkedVoucher.code : 'Voucher'
+
+  useEffect(() => {
+    if (!getToken()) return
+    api
+      .get('/cart')
+      .then((res) => setItems(toRows(res.data)))
+      .catch((e) => alert(errorMessage(e)))
+  }, [])
+
+  if (!getToken()) return <Navigate to="/login" replace />
+
+  async function removeFromCart(ids) {
+    try {
+      await api.delete('/cart', { data: { productIds: ids } })
+      setItems((current) => current.filter((item) => !ids.includes(item.id)))
+    } catch (e) {
+      alert(errorMessage(e))
+    }
+  }
 
   function toggleItem(id) {
     setItems(
@@ -79,7 +100,7 @@ function CartPage() {
   }
 
   function deleteItem(id) {
-    setItems(items.filter((item) => item.id !== id))
+    removeFromCart([id])
   }
 
   function deleteCheckedItems() {
@@ -87,7 +108,7 @@ function CartPage() {
       alert('Pilih produk yang mau dihapus dulu ya')
       return
     }
-    setItems(items.filter((item) => !item.checked))
+    removeFromCart(checkedItems.map((item) => item.id))
   }
 
   function checkout() {

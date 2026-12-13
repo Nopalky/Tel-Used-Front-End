@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Navigate, useNavigate } from 'react-router'
 import { Crosshair } from 'lucide-react'
+import api, { errorMessage, getToken } from '../api/client'
 import CartHeader from '../components/cart/CartHeader'
 import Checkbox from '../components/cart/Checkbox'
 import { ChevronLeftIcon } from '../components/cart/icons'
@@ -36,15 +37,32 @@ function AddAddressPage() {
   })
   const [showAddress2, setShowAddress2] = useState(false)
   const [isPersonal, setIsPersonal] = useState(true)
+  const [error, setError] = useState('')
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value })
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    navigate('/checkout/address')
+    const { address, address2, zip, phone, ...rest } = form
+    try {
+      await api.post('/addresses', {
+        ...rest,
+        // The field already shows +62, so drop a leading 0 or 62
+        phone: '+62' + phone.replace(/\D/g, '').replace(/^(62|0)/, ''),
+        street: address,
+        street2: address2 || undefined,
+        zipCode: zip,
+        isPersonal,
+      })
+      navigate('/checkout/address')
+    } catch (err) {
+      setError(errorMessage(err))
+    }
   }
+
+  if (!getToken()) return <Navigate to="/login" replace />
 
   return (
     <div className="flex min-h-svh flex-col bg-[#F1EFEA] text-left font-sans text-sm text-black">
@@ -184,6 +202,8 @@ function AddAddressPage() {
               </div>
             </div>
           </div>
+
+          {error && <p role="alert" className="px-4 text-right text-xs text-[#E53935] md:px-[24px]">{error}</p>}
 
           <div className="flex justify-end px-4 pb-8 pt-4 md:px-[24px]">
             <button

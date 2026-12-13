@@ -11,6 +11,7 @@ import Cooker from '../assets/image-2.jpg'
 import Camera from '../assets/image-3.jpg'
 import Fan from '../assets/image-4.jpg'
 
+import { Link } from 'react-router'
 import Card from '../components/Card'
 
 import useProducts from '../hooks/useProducts'
@@ -40,10 +41,10 @@ const HomePage = () => {
           <h3 className='font-semibold'>Berbelanja dari <span className='text-brand'>Kategori Terpopuler</span>✨</h3>
           <div className="category-list grid grid-cols-3 gap-x-3 gap-y-5 md:flex md:justify-evenly">
             {categoryList.map((item) => (
-              <a key={item.id} className='flex flex-col justify-start items-center gap-2 text-center text-sm md:text-base'>
+              <Link key={item.id} to={`/search?category=${encodeURIComponent(item.name)}`} className='flex flex-col justify-start items-center gap-2 text-center text-sm md:text-base'>
                   <img src={item.image} alt={item.name} className="w-20 md:w-auto" />
                   <p>{item.name}</p>
-              </a>
+              </Link>
             ))}
           </div>
         </div>
@@ -60,9 +61,7 @@ const HomePage = () => {
               ) : error ? (
                 <p>{error}</p>
               ) : (
-                products.slice(0,70).map((p) => (
-                  <Card key={p.id} id={p.id} name={p.title} category={p.category} price={p.price} image={p.thumbnail} />
-                ))
+                products.map((p) => <Card key={p.id} product={p} />)
               )}
             </div>
         </div>

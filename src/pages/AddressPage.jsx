@@ -1,29 +1,41 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router'
+import api, { errorMessage, getToken } from '../api/client'
 import CartHeader from '../components/cart/CartHeader'
 import { ChevronLeftIcon } from '../components/cart/icons'
 
-// Data dummy (belum pakai backend)
-const addressList = [
-  {
-    id: 1,
-    name: 'Arzuuw',
-    email: 'Arzu01@gmail.com',
-    phone: '+1232353735',
-    detail: 'Alamat random, Sukapura, Bojongsoang, Jl.aksgdkagkaksdgha, 789001',
-  },
-  {
-    id: 2,
-    name: 'Hannah Lester',
-    email: 'yeehannah@gmail.com',
-    phone: '+49 179 111 1010',
-    detail: 'Leibnizstraße 16, Wohnheim 6, No: 8X Clausthal-Zellerfeld, Germany',
-  },
-]
+// { firstName, street, ... } from the API, as the card shows it
+const toCard = (a) => ({
+  id: a.id,
+  name: [a.firstName, a.lastName].filter(Boolean).join(' '),
+  email: a.email,
+  phone: a.phone,
+  detail: [a.title, a.street, a.street2, a.city, a.zipCode].filter(Boolean).join(', '),
+})
 
 function AddressPage() {
   const navigate = useNavigate()
-  const [selectedId, setSelectedId] = useState(1)
+  const [selectedId, setSelectedId] = useState(null)
+  const [addressList, setAddressList] = useState([])
+
+  useEffect(() => {
+    if (!getToken()) return
+    api
+      .get('/addresses')
+      .then((res) => {
+        setAddressList(res.data.map(toCard))
+        // The personal address comes first
+        setSelectedId(res.data[0]?.id ?? null)
+      })
+      .catch((e) => alert(errorMessage(e)))
+  }, [])
+
+  if (!getToken()) return <Navigate to="/login" replace />
+
+  function select(id) {
+    setSelectedId(id)
+    api.put(`/addresses/${id}/personal`).catch((e) => alert(errorMessage(e)))
+  }
 
   return (
     <div className="flex min-h-svh flex-col bg-[#F1EFEA] text-left font-sans text-sm text-black">
@@ -51,7 +63,7 @@ function AddressPage() {
                 type="button"
                 role="radio"
                 aria-checked={active}
-                onClick={() => setSelectedId(a.id)}
+                onClick={() => select(a.id)}
                 className="flex cursor-pointer items-start gap-6 border-b border-neutral-300 px-4 py-5 text-left md:gap-12 md:px-[24px] md:pl-[64px]"
               >
                 <span
